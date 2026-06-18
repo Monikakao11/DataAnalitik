@@ -204,7 +204,6 @@ export class ChartLayoutBuilder {
             height: 1px;
             background: var(--chart-grid);
         }
-
         .chart-groups-root {
             display: flex;
             align-items: flex-end;

@@ -29,7 +29,6 @@ namespace Operations.AnaliticOperations
                 FilterData.GreaterEqual("Fecha", request.Desde),
                 FilterData.LessEqual("Fecha", request.Hasta)
             );
-
             var config = new HipotesisTestConfig<V_Analisis_Biblioteca>()
                 .ConVariableIndependiente("Nivel_Educativo")
                 .ConVariableDependiente("Anio_Publicacion")

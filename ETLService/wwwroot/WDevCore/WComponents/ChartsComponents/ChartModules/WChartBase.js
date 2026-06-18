@@ -4,7 +4,6 @@ import { html } from "../../../WModules/WComponentsTools.js";
 import { css } from "../../../WModules/WStyledRender.js";
 import { ChartDataHelper } from "./ChartDataHelper.js";
 import { ChartLayoutBuilder } from "./ChartLayoutBuilder.js";
-
 /**
  * @typedef {Object} WChartConfig
  * @property {any} data

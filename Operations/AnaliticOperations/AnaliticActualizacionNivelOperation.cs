@@ -17,44 +17,80 @@ namespace Operations.AnaliticOperations
     /// </summary>
     public class AnaliticActualizacionNivelOperation
     {
-        // Candado técnico #1: Diccionario estático de tipado ModelObject
         static readonly Dictionary<string, ModelProperty> ModelObject = new Dictionary<string, ModelProperty>
         {
             ["Anio_Publicacion"] = new ModelProperty { Type = "NUMBER" },
-            ["Espacios_Lectura"] = new ModelProperty { Type = "NUMBER" },
             ["Cantidad_Recursos"] = new ModelProperty { Type = "NUMBER" }
         };
 
         public static async Task<object?> GetByPeriodo(DataAnaliticRequest request)
         {
-            // Candado técnico #2: Consulta materializada con .Where<T>()
             var bdData = new V_Analisis_Biblioteca().Where<V_Analisis_Biblioteca>(
                 FilterData.GreaterEqual("Fecha", request.Desde),
                 FilterData.LessEqual("Fecha", request.Hasta)
             );
 
-            // Configurar prueba estadística con Fluent API
             var config = new HipotesisTestConfig<V_Analisis_Biblioteca>()
                 .ConVariableIndependiente("Nivel_Educativo")
                 .ConVariableDependiente("Anio_Publicacion")
-                .AgruparPor("Anio", "Nivel_Educativo")
+                .AgruparPor("Nivel_Educativo")
                 .ConSignificancia(0.05)
                 .ConMinEfectoRelevante(0.10)
                 .UsarPrueba("Spearman");
 
             var resultado = await HipotesisTestService.EjecutarPruebaAsync(bdData, config);
 
-            // Ejecución del helper genérico de agrupación
-            var result = DataGroupingHelper.GroupData(
-                data: bdData.Cast<object>(),
-                groupParams: request.GroupParams ?? new List<string>(),
-                evalParams: request.EvalParams,
-                modelObject: ModelObject,
-                title: "Actualización por Nivel Educativo",
-                isFinalGroupedData: true
-            );
+            // Agrupación manual: promedio de Anio_Publicacion por Nivel_Educativo
+            var agrupado = bdData
+                .GroupBy(r => r.Nivel_Educativo ?? "Sin nivel")
+                .OrderBy(g => g.First().Orden_Academico)
+                .ToDictionary(
+                    g => g.Key,
+                    g => (object)new List<object>
+                    {
+                        new Dictionary<string, object>
+                        {
+                            ["Nivel_Educativo"] = g.Key,
+                            ["Anio_Publicacion"] = Math.Round(g.Average(r => r.Anio_Publicacion ?? 0), 1),
+                            ["Cantidad_Recursos"] = g.Count(),
+                            ["count"] = g.Count()
+                        }
+                    }
+                );
 
-            result.hipotesisTestResults = new List<HipotesisTestResult> { resultado };
+            var metricLevels = new Dictionary<string, object>();
+            foreach (var kvp in agrupado)
+            {
+                var lista = (List<object>)kvp.Value;
+                var item = (Dictionary<string, object>)lista[0];
+                var anio = Convert.ToDouble(item["Anio_Publicacion"]);
+                var cnt = Convert.ToInt32(item["Cantidad_Recursos"]);
+                metricLevels[kvp.Key] = new Dictionary<string, object>
+                {
+                    ["Anio_Publicacion"] = new Dictionary<string, object>
+                    {
+                        ["count"] = cnt,
+                        ["sum"] = anio * cnt,
+                        ["avg"] = anio,
+                        ["pct"] = 0
+                    },
+                    ["Cantidad_Recursos"] = new Dictionary<string, object>
+                    {
+                        ["count"] = cnt,
+                        ["sum"] = cnt,
+                        ["avg"] = cnt,
+                        ["pct"] = 0
+                    }
+                };
+            }
+
+            var result = new DataGroupingHelper.DataGroupingResult
+            {
+                groupedData = agrupado,
+                metricLevels = metricLevels,
+                hipotesisTestResults = new List<HipotesisTestResult> { resultado }
+            };
+
             return result;
         }
     }

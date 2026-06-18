@@ -46,7 +46,7 @@ export class ChartLayoutBuilder {
         return html`<div class="legend">
             ${legendData.map(item => html`<div class="legend-item" onclick="${() => onToggle(item.key)}">
                 <div class="legend-color" style="background-color: ${item.color}"></div>
-                <span class="legend-label">${item.label}</span>
+                <span class="legend-label" style="color: #000000;">${item.label}</span>
             </div>`)}
         </div>`;
     }
@@ -116,6 +116,7 @@ export class ChartLayoutBuilder {
             justify-content: center;
             padding: 1rem;
             border-bottom: 1px solid var(--chart-border);
+            color: #000000;
         }
 
         .legend-item {
@@ -127,11 +128,18 @@ export class ChartLayoutBuilder {
             border-radius: 6px;
             background: white;
             border: 1px solid var(--chart-border);
+            color: #000000;
             transition: all 0.2s;
         }
 
         .legend-item:hover {
             box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+        }
+
+        .legend-label {
+            color: #000000 !important;
+            font-size: 0.875rem;
+            font-weight: 500;
         }
 
         .legend-color {
@@ -146,16 +154,18 @@ export class ChartLayoutBuilder {
             overflow-x: auto;
             overflow-y: hidden;
             position: relative;
+            max-width: 100%;
         }
 
         .chart-area {
             display: flex;
             align-items: flex-end;
-            min-width: min-content;
+            min-width: 0;
             padding: 2rem 1rem 3rem;
             position: relative;
             height: 400px;
             gap: 0;
+            box-sizing: border-box;
         }
 
         .y-axis {
@@ -164,7 +174,7 @@ export class ChartLayoutBuilder {
             justify-content: space-between;
             height: calc(100% - 102px);
             padding-right: 1rem;
-            min-width: 30px;
+            min-width: 10px;
             margin-bottom: 64px;
             position: relative;
         }
@@ -212,7 +222,7 @@ export class ChartLayoutBuilder {
             flex-direction: column;
             align-items: stretch;
             height: 100%;
-            min-width: min-content;
+            min-width: 0;
             flex: 1;
         }
 
@@ -226,9 +236,9 @@ export class ChartLayoutBuilder {
         .chart-group-label {
             text-align: start;
             font-weight: 600;
-            color: var(--chart-text);
+            color: #000000 !important;
             padding: 0.5rem 0.25rem;
-            white-space: nowrap;
+            white-space: normal;
             overflow: hidden;
             text-overflow: ellipsis;
         }
@@ -277,11 +287,12 @@ export class ChartLayoutBuilder {
         }
         .chart-group-label.level-1 {
             font-size: 0.75rem;
-            color: var(--chart-text-muted);
+            color: #000000 !important;
             max-height: 80px;
         }
         .chart-group-label.level-2 {
             font-size: 0.75rem;
+            color: #000000 !important;
             max-height: 80px;
             opacity: 0.9;
         }

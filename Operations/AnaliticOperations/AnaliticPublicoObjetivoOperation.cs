@@ -26,9 +26,10 @@ namespace Operations.AnaliticOperations
         public static async Task<object?> GetByPeriodo(DataAnaliticRequest request)
         {
             var bdData = new V_Analisis_Biblioteca().Where<V_Analisis_Biblioteca>(
-                FilterData.GreaterEqual("Fecha", request.Desde),
-                FilterData.LessEqual("Fecha", request.Hasta)
-            );
+    FilterData.GreaterEqual("Fecha", request.Desde),
+    FilterData.LessEqual("Fecha", request.Hasta),
+    FilterData.NotIn("Publico_Objetivo", "Familias")
+);
 
             var config = new HipotesisTestConfig<V_Analisis_Biblioteca>()
                 .ConVariableIndependiente("Publico_Objetivo")
@@ -40,16 +41,46 @@ namespace Operations.AnaliticOperations
 
             var resultado = await HipotesisTestService.EjecutarPruebaAsync(bdData, config);
 
-            var result = DataGroupingHelper.GroupData(
-                data: bdData.Cast<object>(),
-                groupParams: request.GroupParams ?? new List<string>(),
-                evalParams: request.EvalParams,
-                modelObject: ModelObject,
-                title: "Disponibilidad por Público Objetivo",
-                isFinalGroupedData: true
-            );
+            var agrupado = bdData
+    .GroupBy(r => r.Publico_Objetivo ?? "Sin público")
+    .OrderBy(g => g.Key)
+    .ToDictionary(
+        g => g.Key,
+        g => (object)new List<object>
+        {
+            new Dictionary<string, object>
+            {
+                ["Publico_Objetivo"] = g.Key,
+                ["Cantidad_Recursos"] = g.Sum(r => r.Cantidad_Recursos ?? 0),
+                ["count"] = g.Count()
+            }
+        }
+    );
 
-            result.hipotesisTestResults = new List<HipotesisTestResult> { resultado };
+            var metricLevels = new Dictionary<string, object>();
+            foreach (var kvp in agrupado)
+            {
+                var lista = (List<object>)kvp.Value;
+                var item = (Dictionary<string, object>)lista[0];
+                var cant = Convert.ToInt32(item["Cantidad_Recursos"]);
+                metricLevels[kvp.Key] = new Dictionary<string, object>
+                {
+                    ["Cantidad_Recursos"] = new Dictionary<string, object>
+                    {
+                        ["count"] = cant,
+                        ["sum"] = cant,
+                        ["avg"] = cant,
+                        ["pct"] = 0
+                    }
+                };
+            }
+
+            var result = new DataGroupingHelper.DataGroupingResult
+            {
+                groupedData = agrupado,
+                metricLevels = metricLevels,
+                hipotesisTestResults = new List<HipotesisTestResult> { resultado }
+            };
             return result;
         }
     }

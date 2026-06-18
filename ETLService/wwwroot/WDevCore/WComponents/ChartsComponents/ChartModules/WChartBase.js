@@ -15,6 +15,8 @@ import { ChartLayoutBuilder } from "./ChartLayoutBuilder.js";
  * @property {string[]} [GroupParams]
  * @property {string[]} [EvalParams]
  * @property {string[]} [Colors]
+ * @property {Object.<string, string>} [LegendLabels]
+ * @property {number} [ChartMinWidth]
  */
 export class WChartBase extends HTMLElement {
     /** @param {WChartConfig} [Config] */
@@ -33,6 +35,8 @@ export class WChartBase extends HTMLElement {
         this._showValues = Config.showValues !== false;
         this.GroupParams = Config.GroupParams ?? [];
         this.EvalParams = Config.EvalParams ?? [];
+        this.LegendLabels = Config.LegendLabels ?? {};
+        this.ChartMinWidth = Config.ChartMinWidth ?? 0;
         this._selectedMetric = Config.metric ?? this.EvalParams[this.EvalParams?.length - 1] ?? "count";
 
         this._activeLegendItems = new Set();
@@ -82,8 +86,16 @@ export class WChartBase extends HTMLElement {
         this._colorMap = colorMap;
 
         const header = this._renderHeader();
+        const legendData = ChartDataHelper.extractLegendData(
+            this._data.groupedData,
+            this.Colors ?? ChartDataHelper.getColorPalette()
+        ).map(item => ({
+            ...item,
+            label: this.LegendLabels[item.key] ?? item.label
+        }));
+
         const legend = this._showLegend ? ChartLayoutBuilder.renderLegend(
-            ChartDataHelper.extractLegendData(this._data.groupedData, this.Colors ?? ChartDataHelper.getColorPalette()),
+            legendData,
             this._activeLegendItems, (/** @type {any} */ k) => this._toggleLegendItem(k)
         ) : '';
         const chartArea = this._renderChartArea(mainGroups);
@@ -125,8 +137,9 @@ export class WChartBase extends HTMLElement {
             () =>
                 html`<div class="grid-line"></div>`);
 
+        const chartAreaStyle = this.ChartMinWidth > 0 ? `min-width: ${this.ChartMinWidth}px;` : '';
         const container = html`<div class="chart-scroll-container">
-            <div class="chart-area">
+            <div class="chart-area" style="${chartAreaStyle}">
                 <div class="y-axis">${yAxisLabels}</div>
                 <div class="chart-groups-root">
                 <div class="grid-lines">${gridLines}</div>

@@ -32,23 +32,64 @@ namespace Operations.AnaliticOperations
             var config = new HipotesisTestConfig<V_Analisis_Biblioteca>()
                 .ConVariableIndependiente("Nivel_Educativo")
                 .ConVariableDependiente("Espacios_Lectura")
-                .AgruparPor("Anio", "Nivel_Educativo")
+                .AgruparPor("Nivel_Educativo")
                 .ConSignificancia(0.05)
                 .ConMinEfectoRelevante(0.10)
                 .UsarPrueba("Spearman");
 
             var resultado = await HipotesisTestService.EjecutarPruebaAsync(bdData, config);
 
-            var result = DataGroupingHelper.GroupData(
-                data: bdData.Cast<object>(),
-                groupParams: request.GroupParams ?? new List<string>(),
-                evalParams: request.EvalParams,
-                modelObject: ModelObject,
-                title: "Espacios de Lectura por Nivel Educativo",
-                isFinalGroupedData: true
-            );
+            // Agrupación manual: promedio de Espacios_Lectura por Nivel_Educativo
+            var agrupado = bdData
+                .GroupBy(r => r.Nivel_Educativo ?? "Sin nivel")
+                .OrderBy(g => g.First().Orden_Academico)
+                .ToDictionary(
+                    g => g.Key,
+                    g => (object)new List<object>
+                    {
+                        new Dictionary<string, object>
+                        {
+                            ["Nivel_Educativo"] = g.Key,
+                            ["Espacios_Lectura"] = Math.Round(g.Average(r => r.Espacios_Lectura ?? 0), 1),
+                            ["Cantidad_Recursos"] = g.Count(),
+                            ["count"] = g.Count()
+                        }
+                    }
+                );
 
-            result.hipotesisTestResults = new List<HipotesisTestResult> { resultado };
+            var metricLevels = new Dictionary<string, object>();
+            foreach (var kvp in agrupado)
+            {
+                var lista = (List<object>)kvp.Value;
+                var item = (Dictionary<string, object>)lista[0];
+                var espacios = Convert.ToDouble(item["Espacios_Lectura"]);
+                var cnt = Convert.ToInt32(item["Cantidad_Recursos"]);
+                metricLevels[kvp.Key] = new Dictionary<string, object>
+                {
+                    ["Espacios_Lectura"] = new Dictionary<string, object>
+                    {
+                        ["count"] = cnt,
+                        ["sum"] = espacios * cnt,
+                        ["avg"] = espacios,
+                        ["pct"] = 0
+                    },
+                    ["Cantidad_Recursos"] = new Dictionary<string, object>
+                    {
+                        ["count"] = cnt,
+                        ["sum"] = cnt,
+                        ["avg"] = cnt,
+                        ["pct"] = 0
+                    }
+                };
+            }
+
+            var result = new DataGroupingHelper.DataGroupingResult
+            {
+                groupedData = agrupado,
+                metricLevels = metricLevels,
+                hipotesisTestResults = new List<HipotesisTestResult> { resultado }
+            };
+
             return result;
         }
     }

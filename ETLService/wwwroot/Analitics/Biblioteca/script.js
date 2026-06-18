@@ -1,56 +1,57 @@
 //@ts-check
 import { WBarChart } from "../../WDevCore/WComponents/ChartsComponents/WBarChar.js";
 import { WAjaxTools } from "../../WDevCore/WModules/WAjaxTools.js"
-
-
+import { ChartDataHelper } from "../../WDevCore/WComponents/ChartsComponents/ChartModules/ChartDataHelper.js";
 // ========================================================================
 // CONFIGURACIÓN DE KPIs
 // ========================================================================
 const KPI_CONFIG = [
     {
+        // H1: Técnico/Secundaria presentan menor tasa de actualización que Primaria
+        // Agrupamos solo por Nivel_Educativo y evaluamos el año promedio de publicación
         endpoint: "/api/ApiBiblioteca/ActualizacionNivel",
         chartContainer: "chart-kpi1",
         hipotesisContainer: "hipotesis-kpi1",
         title: "Año de Publicación por Nivel Educativo",
-        GroupParams: ["Nivel_Educativo", "Anio_Publicacion"],
-        EvalParams: ["Cantidad_Recursos"],
-        Colors: ["#38bdf8", "#818cf8", "#34d399", "#fb923c", "#f472b6", "#a78bfa", "#fbbf24"]
+        GroupParams: ["Nivel_Educativo"],
+        EvalParams: ["Anio_Publicacion"],
+        Colors: ["#38bdf8", "#818cf8", "#34d399", "#fb923c"]
     },
     {
+        // H3: Los espacios de lectura varían según nivel educativo
+        // Agrupamos por nivel y evaluamos la cantidad de espacios de lectura
         endpoint: "/api/ApiBiblioteca/EspaciosLectura",
         chartContainer: "chart-kpi2",
         hipotesisContainer: "hipotesis-kpi2",
         title: "Espacios de Lectura por Nivel Educativo",
-        GroupParams: ["Nivel_Educativo", "Espacios_Lectura"],
-        EvalParams: ["Cantidad_Recursos"],
-        Colors: ["#34d399", "#38bdf8", "#818cf8", "#fb923c", "#f472b6", "#a78bfa", "#fbbf24"]
+        GroupParams: ["Nivel_Educativo"],
+        EvalParams: ["Espacios_Lectura"],
+        Colors: ["#34d399", "#38bdf8", "#818cf8", "#fb923c"]
     },
     {
+        // H5: Áreas temáticas con baja cobertura documental
         endpoint: "/api/ApiBiblioteca/CoberturaTematica",
         chartContainer: "chart-kpi3",
         hipotesisContainer: "hipotesis-kpi3",
         title: "Cobertura por Categoría Temática",
         GroupParams: ["Categoria", "Grupo_Tematico"],
         EvalParams: ["Cantidad_Recursos"],
-        Colors: ["#818cf8", "#38bdf8", "#34d399", "#fb923c", "#f472b6", "#fbbf24", "#a78bfa", "#22d3ee", "#f87171", "#4ade80", "#e879f9", "#facc15"]
+        Colors: ["#818cf8", "#38bdf8", "#34d399", "#fb923c", "#f472b6", "#fbbf24", "#a78bfa", "#22d3ee", "#f87171", "#4ade80", "#e879f9", "#facc15"],
+        ChartMinWidth: 1400
     },
     {
+        // H6: Docentes vs Estudiantes — Familias excluidas desde el backend
         endpoint: "/api/ApiBiblioteca/PublicoObjetivo",
         chartContainer: "chart-kpi4",
         hipotesisContainer: "hipotesis-kpi4",
-        title: "Recursos por Público Objetivo",
+        title: "Recursos: Docentes vs Estudiantes",
         GroupParams: ["Publico_Objetivo"],
         EvalParams: ["Cantidad_Recursos"],
-        Colors: ["#38bdf8", "#f472b6", "#fbbf24"]
-    },
-    {
-        endpoint: "/api/ApiBiblioteca/CoberturaAsignatura",
-        chartContainer: "chart-kpi5",
-        hipotesisContainer: "hipotesis-kpi5",
-        title: "Cobertura por Asignatura",
-        GroupParams: ["Tipo_Asignatura", "Asignatura"],
-        EvalParams: ["Cantidad_Recursos"],
-        Colors: ["#34d399", "#fb923c", "#818cf8", "#38bdf8", "#f472b6", "#fbbf24", "#a78bfa", "#22d3ee", "#f87171", "#4ade80", "#e879f9", "#facc15", "#6ee7b7", "#c084fc", "#fda4af", "#bef264", "#67e8f9", "#d946ef"]
+        Colors: ["#38bdf8", "#f472b6"],
+        LegendLabels: {
+            Estudiantes: "Estudiantes",
+            Docentes: "Docentes"
+        }
     }
 ];
 
@@ -114,12 +115,15 @@ async function cargarKPI(kpi, desde, hasta) {
             GroupParams: kpi.GroupParams,
             EvalParams: kpi.EvalParams,
             title: kpi.title,
-            Colors: kpi.Colors
+            Colors: kpi.Colors,
+            LegendLabels: kpi.LegendLabels,
+            ChartMinWidth: kpi.ChartMinWidth
         }));
 
         // Renderizar tarjetas de hipótesis
         if (hipEl && response.hipotesisTestResults) {
-            hipEl.append(generarTarjetasHipotesis(response.hipotesisTestResults));
+            const chartLegendColors = getChartLegendColors(response.groupedData, kpi.Colors);
+            hipEl.append(generarTarjetasHipotesis(response.hipotesisTestResults, kpi.Colors, chartLegendColors));
         }
 
     } catch (error) {
@@ -128,15 +132,31 @@ async function cargarKPI(kpi, desde, hasta) {
     }
 }
 
+/**
+ * Usa la misma lectura del groupedData que usa el chart para asignar colores.
+ * @param {any} groupedData
+ * @param {string[]} [colors]
+ * @returns {Map<string, string>}
+ */
+function getChartLegendColors(groupedData, colors = []) {
+    const palette = colors.length > 0 ? colors : ChartDataHelper.getColorPalette();
+    const colorMap = new Map();
+    ChartDataHelper.extractLegendData(groupedData, palette).forEach(item => {
+        colorMap.set(item.key, item.color);
+        colorMap.set(String(item.key).trim().toLowerCase(), item.color);
+    });
+    return colorMap;
+}
+
 // ========================================================================
 // GENERADOR DE TARJETAS DE HIPÓTESIS
-// (Adaptado del ejemplo del profesor)
 // ========================================================================
 /**
- * Genera tarjetas HTML autocontenidas a partir de resultados de pruebas de hipótesis
  * @param {any[]} resultados
+ * @param {string[]} [colors]
+ * @param {Map<string, string>} [chartLegendColors]
  */
-function generarTarjetasHipotesis(resultados) {
+function generarTarjetasHipotesis(resultados, colors = [], chartLegendColors = new Map()) {
     if (!Array.isArray(resultados) || resultados.length === 0) {
         return document.createElement("div");
     }
@@ -192,6 +212,11 @@ function generarTarjetasHipotesis(resultados) {
     .hc-table th, .hc-table td { padding: 0.75rem 0; text-align: left; border-bottom: 1px solid #222222; }
     .hc-table th { font-weight: 500; color: #a1a1aa; }
     .hc-table td { color: #ededed; }
+
+    /* ── Leyenda de colores ── */
+    .hc-legend { display: flex; flex-wrap: wrap; gap: 0.5rem; padding: 1rem 1.5rem; border-top: 1px solid #222222; }
+    .hc-legend-item { display: flex; align-items: center; gap: 0.4rem; font-size: 0.78rem; color: #a1a1aa; }
+    .hc-legend-dot { width: 10px; height: 10px; border-radius: 2px; flex-shrink: 0; }
     
     .hc-recs ul { padding-left: 1.25rem; margin: 0; }
     .hc-recs li { margin: 0.5rem 0; line-height: 1.5; color: #a1a1aa; font-size: 0.85rem; }
@@ -225,6 +250,8 @@ function generarTarjetasHipotesis(resultados) {
         let contHtml = '<table class="hc-table"><thead><tr><th>Variable</th><th>Media</th><th>Mediana</th><th>DE</th><th>Min</th><th>Max</th><th>N</th></tr></thead><tbody>';
         let catHtml = '<table class="hc-table"><thead><tr><th>Variable</th><th>Distribución (Valor: Cantidad)</th></tr></thead><tbody>';
 
+        // Leyenda de colores dinámica
+        const categoricalKeys = new Set();
         Object.entries(res.Estadisticos_Descriptivos || {}).forEach(([key, stats]) => {
             if (stats?.Media != null) {
                 contHtml += `<tr>
@@ -234,18 +261,33 @@ function generarTarjetasHipotesis(resultados) {
             } else if (stats?.Distribucion_Categorica) {
                 const dist = Object.entries(stats.Distribucion_Categorica).map(([k, v]) => `${k}: ${v}`).join(' • ');
                 catHtml += `<tr><td>${key}</td><td>${dist}</td></tr>`;
+                Object.keys(stats.Distribucion_Categorica).forEach(k => categoricalKeys.add(k));
             }
         });
         contHtml += '</tbody></table>';
         catHtml += '</tbody></table>';
 
+        // Generar cuadritos de leyenda
+        const defaultPalette = ["#38bdf8","#818cf8","#34d399","#fb923c","#f472b6","#a78bfa","#fbbf24","#22d3ee","#f87171","#4ade80"];
+        const palette = colors.length > 0 ? colors : defaultPalette;
+        let legendHtml = '';
+        const legendLabels = Array.from(categoricalKeys)
+            .filter(label => chartLegendColors.size === 0 || chartLegendColors.has(label) || chartLegendColors.has(String(label).trim().toLowerCase()));
+        if (legendLabels.length > 0) {
+            legendHtml = '<div class="hc-legend">';
+            legendLabels.forEach((label, idx) => {
+                const color = chartLegendColors.get(label)
+                    ?? chartLegendColors.get(String(label).trim().toLowerCase())
+                    ?? palette[idx % palette.length];
+                legendHtml += `<div class="hc-legend-item"><span class="hc-legend-dot" style="background:${color}"></span>${label}</div>`;
+            });
+            legendHtml += '</div>';
+        }
+
         // Recomendaciones
         let recsList = '<li>Sin recomendaciones generadas.</li>';
         if (Array.isArray(res.Recomendaciones) && res.Recomendaciones.length > 0) {
-            recsList = '';
-            for (let j = 0; j < res.Recomendaciones.length; j++) {
-                recsList += '<li>' + res.Recomendaciones[j] + '</li>';
-            }
+            recsList = res.Recomendaciones.map(r => `<li>${r}</li>`).join('');
         }
 
         // Configuración usada
@@ -288,6 +330,8 @@ function generarTarjetasHipotesis(resultados) {
                 ${contHtml}
                 ${catHtml}
             </section>
+
+            ${legendHtml}
 
             <section class="hc-section hc-recs">
                 <h3>💡 Recomendaciones</h3>
